@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>全国天気 - Weather AI Ultra Pro</title>
+<meta name="theme-color" content="#1e40af"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:white;}
+.container{max-width:1400px;margin:0 auto;padding:1rem;}
+
+.header{margin-bottom:2rem;}
+h1{font-size:28px;margin-bottom:1rem;color:#93c5fd;}
+
+.controls{background:#1e293b;border-radius:12px;padding:1.5rem;margin-bottom:2rem;}
+
+.section-title{font-size:14px;font-weight:bold;color:#94a3b8;margin-bottom:0.5rem;}
+
+.prefectures-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;margin-bottom:1.5rem;}
+.pref-btn{padding:8px;border:2px solid #334155;background:#0f172a;color:white;border-radius:8px;cursor:pointer;font-size:12px;font-weight:bold;transition:all 0.2s;}
+.pref-btn:hover{border-color:#3b82f6;background:#1e293b;}
+.pref-btn.selected{background:#3b82f6;border-color:#3b82f6;}
+
+.quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem;}
+.quick-btn{padding:8px 16px;background:#3b82f6;border:none;border-radius:8px;cursor:pointer;color:white;font-weight:bold;font-size:13px;}
+.quick-btn:hover{background:#2563eb;}
+.quick-btn.danger{background:#ef4444;}
+.quick-btn.danger:hover{background:#dc2626;}
+
+.search-box{margin-top:1rem;}
+.search-input{width:100%;padding:10px;border-radius:8px;border:none;background:#334155;color:white;}
+.search-input::placeholder{color:#94a3b8;}
+
+.error{color:#fca5a5;background:#7f1d1d;padding:1rem;border-radius:8px;margin-bottom:1rem;}
+
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem;margin-bottom:2rem;}
+
+.weather-card{background:#1e293b;border-radius:12px;padding:1.5rem;border-left:4px solid #3b82f6;position:relative;}
+.weather-card .close-btn{position:absolute;top:10px;right:10px;background:#ef4444;border:none;color:white;width:24px;height:24px;border-radius:4px;cursor:pointer;font-size:16px;}
+.weather-card .close-btn:hover{background:#dc2626;}
+
+.pref-name{font-size:18px;font-weight:bold;color:#93c5fd;margin-bottom:1rem;}
+.temp-display{font-size:42px;font-weight:bold;margin:0.5rem 0;}
+.condition{color:#94a3b8;margin:0.5rem 0;font-size:14px;}
+
+.weather-detail{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:1rem;font-size:12px;}
+.detail-item{background:#0f172a;padding:8px;border-radius:6px;}
+.detail-label{color:#94a3b8;font-size:11px;}
+.detail-value{font-weight:bold;font-size:14px;margin-top:2px;}
+
+.forecast-section{background:#0f172a;border-radius:8px;padding:1rem;margin-top:1rem;}
+.forecast-title{font-size:12px;font-weight:bold;color:#6ee7b7;margin-bottom:0.5rem;}
+.daily-forecast{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;}
+.forecast-card{background:#334155;padding:6px;border-radius:6px;text-align:center;font-size:11px;}
+
+.no-selection{text-align:center;color:#94a3b8;padding:3rem;font-size:18px;}
+
+.loading{text-align:center;color:#94a3b8;padding:2rem;}
+
+.info-box{background:#1e293b;border-left:4px solid #8b5cf6;padding:1rem;border-radius:8px;margin-bottom:1rem;font-size:13px;color:#cbd5e1;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🌤️ 全国天気チェッカー</h1>
+    <div class="info-box">
+      💡 都道府県をクリックで追加。複数同時表示可能です。
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="section-title">📍 都道府県を選択</div>
+    <div class="prefectures-grid" id="prefectures"></div>
+    
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="selectAll()">すべて選択</button>
+      <button class="quick-btn danger" onclick="clearAll()">すべて解除</button>
+      <button class="quick-btn" onclick="selectRegion('hokkaido')">北海道・東北</button>
+      <button class="quick-btn" onclick="selectRegion('kanto')">関東</button>
+      <button class="quick-btn" onclick="selectRegion('chubu')">中部</button>
+      <button class="quick-btn" onclick="selectRegion('kansai')">関西</button>
+      <button class="quick-btn" onclick="selectRegion('chugoku')">中国・四国</button>
+      <button class="quick-btn" onclick="selectRegion('kyushu')">九州・沖縄</button>
+    </div>
+  </div>
+
+  <div id="error-message"></div>
+  <div id="weather-grid" class="cards-grid"></div>
+</div>
+
+<script>
+const prefectures = [
+  // 北海道・東北
+  {name:'北海道',region:'hokkaido',lat:43.0642,lng:141.3469},
+  {name:'青森県',region:'hokkaido',lat:40.8242,lng:140.7469},
+  {name:'岩手県',region:'hokkaido',lat:39.7045,lng:141.1526},
+  {name:'宮城県',region:'hokkaido',lat:38.2688,lng:140.8721},
+  {name:'秋田県',region:'hokkaido',lat:39.7191,lng:140.1175},
+  {name:'山形県',region:'hokkaido',lat:38.2406,lng:140.3635},
+  {name:'福島県',region:'hokkaido',lat:37.7502,lng:140.4680},
+  
+  // 関東
+  {name:'茨城県',region:'kanto',lat:36.3415,lng:140.4469},
+  {name:'栃木県',region:'kanto',lat:36.5653,lng:139.8844},
+  {name:'群馬県',region:'kanto',lat:36.3894,lng:139.0608},
+  {name:'埼玉県',region:'kanto',lat:35.8617,lng:139.6455},
+  {name:'千葉県',region:'kanto',lat:35.6050,lng:140.1232},
+  {name:'東京都',region:'kanto',lat:35.6762,lng:139.6503},
+  {name:'神奈川県',region:'kanto',lat:35.4437,lng:139.6380},
+  
+  // 中部
+  {name:'新潟県',region:'chubu',lat:37.9250,lng:139.0278},
+  {name:'富山県',region:'chubu',lat:36.6953,lng:137.2113},
+  {name:'石川県',region:'chubu',lat:36.5944,lng:136.6563},
+  {name:'福井県',region:'chubu',lat:36.0646,lng:136.2256},
+  {name:'山梨県',region:'chubu',lat:35.6640,lng:138.5674},
+  {name:'長野県',region:'chubu',lat:36.6513,lng:138.1942},
+  {name:'岐阜県',region:'chubu',lat:35.3911,lng:136.7223},
+  {name:'愛知県',region:'chubu',lat:35.1815,lng:136.9066},
+  {name:'三重県',region:'chubu',lat:34.7304,lng:136.5086},
+  
+  // 関西
+  {name:'滋賀県',region:'kansai',lat:35.0081,lng:135.8680},
+  {name:'京都府',region:'kansai',lat:35.0116,lng:135.7681},
+  {name:'大阪府',region:'kansai',lat:34.6937,lng:135.5023},
+  {name:'兵庫県',region:'kansai',lat:34.6901,lng:135.1955},
+  {name:'奈良県',region:'kansai',lat:34.3488,lng:135.8355},
+  {name:'和歌山県',region:'kansai',lat:34.2300,lng:135.1675},
+  
+  // 中国・四国
+  {name:'鳥取県',region:'chugoku',lat:35.5307,lng:134.2344},
+  {name:'島根県',region:'chugoku',lat:35.4730,lng:132.7808},
+  {name:'岡山県',region:'chugoku',lat:34.6552,lng:133.9201},
+  {name:'広島県',region:'chugoku',lat:34.3996,lng:132.4590},
+  {name:'山口県',region:'chugoku',lat:34.1858,lng:131.4706},
+  {name:'徳島県',region:'chugoku',lat:34.0656,lng:134.6042},
+  {name:'香川県',region:'chugoku',lat:34.3401,lng:134.0434},
+  {name:'愛媛県',region:'chugoku',lat:33.8417,lng:132.7662},
+  {name:'高知県',region:'chugoku',lat:33.5608,lng:133.5313},
+  
+  // 九州・沖縄
+  {name:'福岡県',region:'kyushu',lat:33.5904,lng:130.4017},
+  {name:'佐賀県',region:'kyushu',lat:33.2490,lng:130.3005},
+  {name:'長崎県',region:'kyushu',lat:32.7503,lng:129.8781},
+  {name:'熊本県',region:'kyushu',lat:32.7890,lng:130.7412},
+  {name:'大分県',region:'kyushu',lat:33.2381,lng:131.6126},
+  {name:'宮崎県',region:'kyushu',lat:31.9111,lng:131.4230},
+  {name:'鹿児島県',region:'kyushu',lat:31.5628,lng:130.5541},
+  {name:'沖縄県',region:'kyushu',lat:26.2128,lng:127.6790}
+];
+
+let selectedPrefectures = [];
+
+function initPrefectures(){
+  const container = document.getElementById('prefectures');
+  container.innerHTML = prefectures.map(pref => 
+    `<button class="pref-btn" onclick="togglePrefecture('${pref.name}')" data-pref="${pref.name}">${pref.name}</button>`
+  ).join('');
+}
+
+function togglePrefecture(name){
+  const idx = selectedPrefectures.indexOf(name);
+  if(idx > -1){
+    selectedPrefectures.splice(idx, 1);
+  }else{
+    selectedPrefectures.push(name);
+  }
+  updateUI();
+}
+
+function selectAll(){
+  selectedPrefectures = prefectures.map(p => p.name);
+  updateUI();
+}
+
+function clearAll(){
+  selectedPrefectures = [];
+  updateUI();
+}
+
+function selectRegion(region){
+  const regionPrefectures = prefectures.filter(p => p.region === region).map(p => p.name);
+  selectedPrefectures = [...new Set([...selectedPrefectures, ...regionPrefectures])];
+  updateUI();
+}
+
+function updateUI(){
+  // ボタンの状態更新
+  document.querySelectorAll('.pref-btn').forEach(btn => {
+    const pref = btn.dataset.pref;
+    if(selectedPrefectures.includes(pref)){
+      btn.classList.add('selected');
+    }else{
+      btn.classList.remove('selected');
+    }
+  });
+  
+  // 天気表示
+  fetchAllWeather();
+}
+
+async function fetchWeather(lat, lng){
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,wind_speed_10m,pressure_msl,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max&timezone=Asia/Tokyo`;
+  const res = await fetch(url);
+  return await res.json();
+}
+
+async function fetchAllWeather(){
+  const grid = document.getElementById('weather-grid');
+  document.getElementById('error-message').innerHTML = '';
+  
+  if(selectedPrefectures.length === 0){
+    grid.innerHTML = '<div class="no-selection">都道府県を選択してください</div>';
+    return;
+  }
+  
+  grid.innerHTML = '<div class="loading">読み込み中...</div>';
+  
+  try{
+    const weatherData = [];
+    for(const prefName of selectedPrefectures){
+      const pref = prefectures.find(p => p.name === prefName);
+      if(!pref) continue;
+      
+      const data = await fetchWeather(pref.lat, pref.lng);
+      weatherData.push({name: prefName, ...data});
+    }
+    
+    renderWeatherCards(weatherData);
+  }catch(err){
+    document.getElementById('error-message').innerHTML = `<div class="error">⚠️ エラーが発生しました: ${err.message}</div>`;
+    grid.innerHTML = '';
+  }
+}
+
+
+function weatherText(code){
+  if(code===0) return "☀️ 晴れ";
+  if([1,2].includes(code)) return "🌤️ 晴れ時々曇り";
+  if(code===3) return "☁️ 曇り";
+  if([45,48].includes(code)) return "🌫️ 霧";
+  if([51,53,55,56,57].includes(code)) return "🌦️ 小雨";
+  if([61,63,65,66,67].includes(code)) return "🌧️ 雨";
+  if([71,73,75,77,85,86].includes(code)) return "❄️ 雪";
+  if([80,81,82].includes(code)) return "🌧️ にわか雨";
+  if([95,96,99].includes(code)) return "⛈️ 雷雨";
+  return "❓ 不明";
+}
+
+function renderWeatherCards(weatherData){
+  const grid = document.getElementById('weather-grid');
+  
+  grid.innerHTML = weatherData.map(data => {
+    const c = data.current;
+    const daily = data.daily;
+    const uv = daily.uv_index_max[0] || 0;
+    
+    return `
+      <div class="weather-card">
+        <button class="close-btn" onclick="removeWeather('${data.name}')">×</button>
+        
+        <div class="pref-name">${data.name}</div>
+        
+        <div class="temp-display">${Math.round(c.temperature_2m)}°C</div>
+        <div class="condition">${weatherText(daily.weather_code[0])}</div>
+        <div class="condition">体感気温: ${Math.round(c.apparent_temperature)}°C</div>
+        
+        <div class="weather-detail">
+          <div class="detail-item">
+            <div class="detail-label">湿度</div>
+            <div class="detail-value">${c.relative_humidity_2m}%</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">風速</div>
+            <div class="detail-value">${c.wind_speed_10m}m/s</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">降水確率</div>
+            <div class="detail-value">${c.precipitation_probability ?? 0}%</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">気圧</div>
+            <div class="detail-value">${Math.round(c.pressure_msl)}hPa</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">紫外線</div>
+            <div class="detail-value">${uv.toFixed(1)}</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">視界</div>
+            <div class="detail-value">${(c.visibility/1000).toFixed(1)}km</div>
+          </div>
+        </div>
+        
+        <div class="forecast-section">
+          <div class="forecast-title">📅 10日間予報</div>
+          <div class="daily-forecast">
+            ${[...Array(10)].map((_, i) =>
+              `<div class="forecast-card">${i+1}日<br>${weatherText(daily.weather_code[i])}<br>${Math.round(daily.temperature_2m_max[i])}° / ${Math.round(daily.temperature_2m_min[i])}°</div>`
+            ).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function removeWeather(prefName){
+  selectedPrefectures = selectedPrefectures.filter(p => p !== prefName);
+  updateUI();
+}
+
+// 初期化
+initPrefectures();
+</script>
+</body>
+</html>
